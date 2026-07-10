@@ -18,6 +18,7 @@
 from typing import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+
 # ═══════════════════════════════════════════════════════════
 # ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ — не меняйте их
 # ═══════════════════════════════════════════════════════════
