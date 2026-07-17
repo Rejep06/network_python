@@ -21,8 +21,9 @@
     Покрыть все эндпоинты.
 """
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+import asyncio
+from threading import Lock
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
 app = FastAPI()
@@ -30,6 +31,8 @@ app = FastAPI()
 ITEMS: dict[int, dict] = {}
 NEXT_ID = 1
 COUNTER = 0
+COUNTER_LOCK = Lock()
+ITEMS_LOCK = Lock()
 
 
 class ItemCreate(BaseModel):
@@ -40,55 +43,117 @@ class ItemUpdate(BaseModel):
     name: str = ""
 
 
-# ═══════════════════════════════════════════════════════════
-# ИСПРАВЛЯЙТЕ НИЖЕ
-# ═══════════════════════════════════════════════════════════
-
-
 @app.get("/items")
 def list_items():
-    return {"items": list(ITEMS.values())}
+    """Возвращает список всех элементов."""
+
+    with ITEMS_LOCK:
+        items = [item.copy() for item in ITEMS.values()]
+
+    return {"items": items}
 
 
 @app.get("/items/{item_id}")
 def get_item(item_id: int):
-    # TODO:
-    raise NotImplementedError
+    """Возвращает элемент по его идентификатору."""
+
+    with ITEMS_LOCK:
+        item = ITEMS.get(item_id)
+
+        if item is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Item not found",
+            )
+
+        return item.copy()
 
 
 @app.post("/items", status_code=201)
 def create_item(item: ItemCreate):
-    # TODO:
-    raise NotImplementedError
+    """Создаёт новый элемент."""
+
+    global NEXT_ID
+
+    with ITEMS_LOCK:
+        new_id = NEXT_ID
+        NEXT_ID += 1
+
+        ITEMS[new_id] = {
+            "id": new_id,
+            "name": item.name,
+        }
+
+    return {"id": new_id}
 
 
 @app.get("/items/{item_id}/counter")
 def get_counter(item_id: int):
-    # TODO:
+    """Увеличивает общий потокобезопасный счётчик."""
+
     global COUNTER
-    COUNTER += 1
-    return {"counter": COUNTER}
+
+    with COUNTER_LOCK:
+        COUNTER += 1
+        current_counter = COUNTER
+
+    return {"counter": current_counter}
 
 
 @app.put("/items/{item_id}")
 def update_item(item_id: int, update: ItemUpdate):
-    # TODO:
-    raise NotImplementedError
+    """Полностью обновляет существующий элемент."""
+
+    with ITEMS_LOCK:
+        if item_id not in ITEMS:
+            raise HTTPException(
+                status_code=404,
+                detail="Item not found",
+            )
+
+        updated_item = {
+            "id": item_id,
+            "name": update.name,
+        }
+
+        ITEMS[item_id] = updated_item
+
+        return updated_item.copy()
 
 
-@app.delete("/items/{item_id}")
+@app.delete("/items/{item_id}", status_code=204)
 def delete_item(item_id: int):
-    # TODO:
-    raise NotImplementedError
+    """Удаляет элемент и возвращает пустой ответ."""
+
+    with ITEMS_LOCK:
+        if item_id not in ITEMS:
+            raise HTTPException(
+                status_code=404,
+                detail="Item not found",
+            )
+
+        del ITEMS[item_id]
+
+    return Response(status_code=204)
 
 
 @app.get("/divide")
 def divide(a: int, b: int):
-    # TODO:
-    raise NotImplementedError
+    """Делит число a на число b."""
+
+    if b == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Division by zero",
+        )
+
+    return {"result": a / b}
 
 
 @app.get("/slow-sync")
 async def slow_sync():
-    # TODO:
-    raise NotImplementedError
+    """Имитирует долгую операцию, не блокируя event loop."""
+
+    await asyncio.sleep(0.5)
+
+    return {"status": "done"}
