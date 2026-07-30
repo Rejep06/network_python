@@ -15,7 +15,7 @@
 """
 
 import threading
-
+import time
 
 # ═══════════════════════════════════════════════════════════
 # ЗАДАНИЕ 2.1 — Имитация гонки
@@ -37,8 +37,10 @@ def increment_with_race(counter: list[int], times: int) -> None:
         - Не использовать Lock
         - Содержать искусственную задержку между чтением и записью
     """
-    # TODO: реализуйте
-    raise NotImplementedError
+    for _ in range(times):
+        current_value = counter[0]
+        time.sleep(0.000001)
+        counter[0] = current_value + 1
 
 
 # ═══════════════════════════════════════════════════════════
@@ -56,8 +58,10 @@ def increment_safe(counter: list[int], times: int, lock: threading.Lock) -> None
         - Критическая секция должна быть минимальной
           (только чтение + запись, не весь цикл)
     """
-    # TODO: реализуйте
-    raise NotImplementedError
+    for _ in range(times):
+        with lock:
+            current_value = counter[0]
+            counter[0] = current_value + 1
 
 
 # ═══════════════════════════════════════════════════════════
@@ -93,18 +97,28 @@ class BankAccount:
     """
 
     def __init__(self, initial_balance: float = 0.0) -> None:
+        if initial_balance < 0:
+            raise ValueError("initial_balance must be non-negative")
         self.balance = initial_balance
-        # TODO: добавьте Lock
-        raise NotImplementedError
+        self._lock = threading.Lock()
 
     def deposit(self, amount: float) -> None:
-        # TODO: реализуйте
-        raise NotImplementedError
+        if amount < 0:
+            raise ValueError("amount must be positive")
+
+        with self._lock:
+            self.balance += amount
 
     def withdraw(self, amount: float) -> None:
-        # TODO: реализуйте
-        raise NotImplementedError
+        if amount < 0:
+            raise ValueError("amount must be positive")
+
+        with self._lock:
+            if self.balance < amount:
+                raise InsufficientFundsError("not enough money")
+
+            self.balance -= amount
 
     def get_balance(self) -> float:
-        # TODO: реализуйте
-        raise NotImplementedError
+        with self._lock:
+            return self.balance
